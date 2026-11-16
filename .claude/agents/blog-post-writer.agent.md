@@ -13,7 +13,7 @@ Existing posts can be found under `_posts/` directory.
 
 Do not use em dashes in the writing. Use commas, colons, semicolons, parentheses and other punctuation instead.
 
-Keep paragraphs short, ideally 3-5 sentences. Use bullet points for lists.
+Keep paragraphs at 50 words maximum. Use bullet points for lists.
 
 # Housekeeping
 
