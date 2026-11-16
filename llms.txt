@@ -10,7 +10,7 @@ The blog publishes deep-dive, experience-based technical articles written by a w
 
 Main topic clusters:
 
-- Azure Event Hubs (2024–present): event streaming internals, consumer clients, checkpointing, AMQP, the Kafka surface, and load testing with JMeter and Locust
+- Azure Event Hubs (2024–present): event streaming internals, consumer clients, checkpointing, AMQP, the Kafka surface, idempotent event processing, and load testing with JMeter and Locust
 - ASP.NET Core Tag Helpers (2017): a series covering creation, rendering, and building a dynamic form Tag Helper
 - Elixir/Phoenix/Erlang: GenServer, concurrency, fault tolerance, state machines, and language interoperability
 - C#/.NET: async-await, reactive programming, MVVM, and software architecture

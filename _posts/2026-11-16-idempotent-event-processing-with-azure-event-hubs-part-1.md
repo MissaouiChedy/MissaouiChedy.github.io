@@ -1,12 +1,20 @@
 ---
 layout: post
-title: "Idempotent Event Processing With Azure Event Hubs"
-date: 2026-11-07
+title: "Idempotent Event Processing With Azure Event Hubs<br>Part 1"
+date: 2026-11-16
 categories: article
 tags: [azure-event-hubs, event-processing]
 comments: true
-lcp_image: 
+lcp_image: /imgs/IdempotentEventProcessingCover.optimized.webp
 ---
+
+<p class="summary">
+Why Azure Event Hubs consumers receive duplicate events (producer retries, batched checkpoints, crashes, partition rebalancing) and what the literature recommends: at-least-once delivery combined with idempotent processing for effectively-once outcomes.
+</p>
+
+<div class="img-container">
+  <img src="{{ site.url }}/imgs/IdempotentEventProcessingCover.optimized.webp" width="693" height="462" alt="Idempotent Event Processing With Azure Event Hubs Cover" fetchpriority="high" />
+</div>
 
 When you consume events from Azure Event Hubs, the same event can reach your handlers more than once. 
 
@@ -14,11 +22,12 @@ This means most consumer processing logic should be **idempotent:** handling an 
 
 Idempotency here is a property of the processing logic you write, and not necessarily a feature of Azure Event Hubs.
 
-In this post, I would like to share some techniques that have been useful to me for implementing idempotent event processing.
+This first post covers why idempotency matters and the theory behind it. The upcoming second part will share concrete techniques that have been useful to me for implementing idempotent event processing, stay tuned 😉
 
-## Why Idempotency ?
 
-Event Hubs consumers typically get an [**at-least-once** event delivery guarantee:](https://learn.microsoft.com/en-us/azure/architecture/serverless/event-hubs-functions/resilient-design#idempotency) an event can be delivered and processed one or more times, you shouldn't expect exactly once.
+## Why Idempotency?
+
+Event Hubs consumers typically get an [**at-least-once** event delivery guarantee:](https://learn.microsoft.com/en-us/azure/architecture/serverless/event-hubs-functions/resilient-design#idempotency) an event can be delivered and processed one or more times; you shouldn't expect exactly once.
 
 Duplicates can appear at two points of the pipeline: when sending and when receiving.
 
@@ -34,7 +43,7 @@ As discussed in the [Azure Event Hubs Checkpoints & Rewinding]({{ site.url }}/ar
 
 We also discussed why [checkpointing at every event is not a good idea]({{ site.url }}/article/azure-event-hubs-checkpoints-and-rewinding.html#checkpoint-cost--best-practices): each update has a cost, so checkpoints are typically batched.
 
-The consequence is that there is room for events processed but not checkpointed thus eventually reprocessed. 
+The consequence is that some events can be processed but not yet checkpointed, and those get processed again.
 
 <div class="img-container">
   <img src="{{ site.url }}/imgs/IdempotencyReprocessing.optimized.webp" width="522" height="201" alt="Idempotency Reprocessing" />
@@ -47,7 +56,7 @@ Common situations include:
 - **Crash:** the process dies between handling an event and checkpointing it.
 - **Partition ownership changes:** when instances join or leave (during auto-scale for example), partitions are rebalanced. The new owner starts from the last checkpoint, while the previous owner may still have been working on events past it.
 
-### Checkpointing At Every Event Solves This ?
+### Does Checkpointing At Every Event Solve This?
 
 Checkpointing after each event narrows the replay window at a cost but doesn't close it. A crash can still occur in the event handler before the checkpoint operation.
 
@@ -57,7 +66,7 @@ At runtime, the sequence looks like this:
 2. The process crashes before `UpdateCheckpointAsync` completes.
 3. The next owner resumes from the previous checkpoint and handles the same event again.
 
-One might think about **checkpointing before handling the event,** this ensures that duplicates are eliminated but introduces a bigger risk of missing events.
+One might think about **checkpointing before handling the event,** this drastically reduces duplicates but introduces a bigger risk of missing events.
 
 For most workloads, I would prefer duplicates over losses, and then make the handler tolerate them.
 
@@ -78,7 +87,7 @@ The proposed solution is to design a receiver that can safely receive the same m
 1. **Explicit deduplication:** remove duplicate messages, typically by remembering which ones were already handled.
 2. **Message semantics:** define messages so that applying them again is harmless, for example "set the quantity to 5" instead of "add 1 to the quantity".
 
-Each example in the [techniques section](#techniques-for-implementing-idempotency) of this post indicates which of these two categories it belongs to. The pattern is also related to [Guaranteed Delivery](https://www.enterpriseintegrationpatterns.com/patterns/messaging/GuaranteedMessaging.html): a messaging system that persists messages to avoid losing them will, in some failure cases, deliver them again.
+Each technique in the upcoming part 2 will indicate which of these two categories it belongs to. The pattern is also related to [Guaranteed Delivery](https://www.enterpriseintegrationpatterns.com/patterns/messaging/GuaranteedMessaging.html): a messaging system that persists messages to avoid losing them will, in some failure cases, deliver them again.
 
 ### Azure Architecture Center and Azure Functions
 
@@ -120,70 +129,8 @@ The conclusion matches the Azure Architecture Center guidance: idempotent proces
 ### Additional Resources
 For a more theoretical angle, Pat Helland's [Idempotence Is Not a Medical Condition](https://doi.org/10.1145/2160718.2160734) (ACM Queue) discusses why at-least-once messaging pushes the responsibility of handling duplicates to the application.
 
-## Techniques for implementing idempotency
-
-- The objective of this post is to share some techniques that I found useful rather than providing a complete view
-- Pros and Cons for each
-- Mention if dedup or semantic for each
-- Demonstrate pros and cons for each
-- Techniques transition from: dedup + specific state -> dedup + natural state -> semantic
-
-### 1. Remember What You Processed
-- Type: Deduplication
-- Store Event Ids (unique ids generated by the producer, such as a GUID set in `MessageId`) in a separate in-memory database with a TTL
-- Pro: usable when no natural state is available
-- MessageId set by producer
-- Con: the dedup store and the business store can't be updated in the same transaction. Recording the id after the side effect risks reprocessing on a crash in between; recording it before risks losing the event. The write order is a choice to discuss
-- Con: the TTL must exceed the worst-case replay window (long outage, manual rewind), otherwise ids expire and duplicates go through
-- Con: Durability
-- Ids generated by SDK: `eventArgs.Data.MessageId`
-
-
-### 2. Rely on Natural State
-- Type: Deduplication
-- Now we start relying on business specific details
-- Rely on app specific Ids
-- Relying on natural state + availability of natural state store removes the need for dedicated dedup state.
-- Duplicate key violation is OK and expected
-  - or can verify directly in natural state
-- The business id is the deduplication key: a uniqueness constraint (primary key) rejects concurrent duplicates, and the key is written in the same transaction as the state change, closing the failure window (ties back to the Azure Architecture Center checklist)
-
-- Con: only works for events that create something. For an update event such as `OrderShipped` on an existing order, the order id is already stored, so the uniqueness constraint can't tell the first application from the second
-- Con: deleted entities can come back. If an entity is created, then hard deleted, and a replayed creation event arrives afterwards, the row is recreated since nothing remembers it existed. Soft deletes or tombstones prevent this at the cost of retaining data
-- Con: each duplicate costs a failed write. Exception driven handling gets noisy during a large replay, and a rejected write still consumes resources (a `409 Conflict` in Cosmos DB still consumes RUs). In SQL, `INSERT ... ON CONFLICT DO NOTHING` or `MERGE` avoids the exception
-
-### 3. Remember Where you are at (Application Specific)
-- Type: Deduplication
-- Rely on app specific sequence (CDC change LSN)
-- In addition, to checkpoint application can track timestamp and an ordering lsn per entity
-- pro: no TTL, no race
-- As mentioned previously, sequence number can hide duplicate messages (duplicates during sending) but lsn carries stronger uniquness info
-- Answers the fencing point
-- Cons: producer should supply monotonic ordering
-- Cons: Rely on Ordering
-- Cons: Events should be about 1 event
-
-
-### 4. Leverage Declarative Events
-- Event vs Message
-- Design events to be declarative
-  - Final state and not delta
-- 
-- Con: a replay temporarily rolls the state back to older values before converging again, and readers or downstream consumers can observe that intermediate state => Mention that a combination of this and staleness detection can be a solution
-- Cons: Rely on Ordering
-
 ## Closing Thoughts
 
-- Combining techniques 3 and 4 is the most impactful
-- More techniques exist
-- TODO: state that non-transactional side effects (sending an email, calling an external API) are out of scope for these techniques
-- References for more techniques:
-    - Ideas from CRDTs
-    - Leaning on the messaging system
-    - Pure computation
-    - Kafka Transactions is currently in public preview in the Premium and Dedicated tiers.
-    - Prevent duplicates at the source
-    - Idempotent publishing in the Event Hubs SDK. The buffered producer has an EnableIdempotentRetries option. 
-    - Kafka idempotent producer (enable.idempotence=true) on the Kafka endpoint.
-    - Broker-side duplicate detection windows, as in Azure Service Bus.
-    
+This post covered why Event Hubs consumers must tolerate duplicates, and what the literature recommends: at-least-once delivery combined with idempotent processing gives effectively-once outcomes.
+
+In the upcoming part 2, I will walk through concrete techniques, from the most generic to the most domain specific, using a runnable sample. Each one comes with the failure scenarios it handles and the ones it doesn't.
