@@ -129,10 +129,10 @@ param(
     [string]$RootPath = (Split-Path -Parent $PSScriptRoot),
 
     [ValidateRange(1, 100)]
-    [int]$WebPQuality = 85,
+    [int]$WebPQuality = 90,
 
     [ValidateRange(1, 100)]
-    [int]$JpegQuality = 85,
+    [int]$JpegQuality = 90,
 
     [ValidateRange(1, 65535)]
     [int]$MaxWidth = 693,

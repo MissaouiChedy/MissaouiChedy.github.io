@@ -157,6 +157,7 @@ body {
 	font-family: $title-fonts;
 	line-height: 1.05;
 	font-weight: 600;
+	text-transform: capitalize;
 	letter-spacing: 0.02em;
 }
 h1 {
@@ -554,19 +555,23 @@ article.post
 		}
 	}
 	div.content {
-		// Content headings: author-cased, attached to the section they introduce.
+		// Content headings: capitalized like the post title, attached to the section they introduce.
 		h2, h3, h4 {
 			display: block;
 			padding-top: 0;
 			margin-top: $space-m;
 			margin-bottom: $space-xs;
-			text-transform: none;
+			text-transform: capitalize;
 			text-wrap: balance;
 			line-height: 1.15;
 			letter-spacing: 0;
 			overflow-wrap: anywhere;
 			&:first-child {
 				margin-top: 0;
+			}
+			// Identifiers keep their exact casing.
+			code {
+				text-transform: none;
 			}
 		}
 		h2 {
@@ -661,7 +666,17 @@ article.post
 		}
 		p {
 			@extend %regular-text;
-			text-align: left;
+			text-align: justify;
+			// Hyphenation (relies on <html lang="en">) keeps justified lines
+			// from opening wide gaps between words.
+			hyphens: auto;
+			-webkit-hyphens: auto;
+			// Mobile lines are too short to justify cleanly; keep them ragged.
+			@include on-mobile() {
+				text-align: left;
+				hyphens: manual;
+				-webkit-hyphens: manual;
+			}
 			line-height: 1.7;
 			padding-top: 0.5em;
 			padding-bottom: 0.5em;
@@ -746,6 +761,20 @@ article.post
 			color: #333;
 			-webkit-box-decoration-break: clone;
 			box-decoration-break: clone;
+		}
+		// Small cover image (e.g. a book) that the opening paragraphs wrap around.
+		img.float-left-cover {
+			float: left;
+			width: 9em;
+			max-width: 30%;
+			height: auto;
+			margin: 0.4em 1.2em 0.8em 0;
+			border-radius: 4px;
+			box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
+		}
+		// Section headings start below a floated cover instead of wrapping beside it.
+		h2 {
+			clear: both;
 		}
 		div.img-container {
 			> img {

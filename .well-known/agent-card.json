@@ -23,12 +23,15 @@
       "id": "azure-event-hubs",
       "name": "Azure Event Hubs",
       "description": "In-depth series on producing and consuming events, scaling consumption, checkpointing and rewinding, consumer clients, partition receivers, raw AMQP, the Kafka surface, idempotent event processing (theory and concrete techniques, in two parts), and load testing with JMeter and Locust.",
-      "tags": ["azure", "azure-event-hubs", "event-streaming", "event-processing", "checkpointing", "idempotency", "deduplication", "amqp", "kafka", "csharp", "load-testing", "jmeter", "locust"],
+      "tags": ["azure", "azure-event-hubs", "event-streaming", "event-processing", "checkpointing", "idempotency", "deduplication", "azure-table-storage", "optimistic-concurrency", "declarative-events", "amqp", "kafka", "csharp", "load-testing", "jmeter", "locust"],
       "examples": [
         "How do I scale event consumption in Azure Event Hubs?",
         "How do checkpoints and rewinding work in Azure Event Hubs?",
         "Why can Azure Event Hubs consumers receive the same event more than once?",
         "What techniques make Azure Event Hubs event processing idempotent?",
+        "How do I deduplicate Event Hubs events with Azure Table storage keys?",
+        "How do I make Event Hubs update events idempotent with an ordering position and ETag conditional writes?",
+        "How do declarative events (final state instead of deltas) make Event Hubs processing safe against out of order events?",
         "How do I load-test Event Hubs processing with Locust?"
       ]
     },
