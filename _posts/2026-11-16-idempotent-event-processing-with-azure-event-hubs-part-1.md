@@ -133,4 +133,4 @@ For a more theoretical angle, Pat Helland's [Idempotence Is Not a Medical Condit
 
 This post covered why Event Hubs consumers must tolerate duplicates, and what the literature recommends: at-least-once delivery combined with idempotent processing gives effectively-once outcomes.
 
-In the upcoming part 2, I will walk through concrete techniques, from the most generic to the most domain specific, using a runnable sample. Each one comes with the failure scenarios it handles and the ones it doesn't.
+[In the upcoming part 2,]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-2-remember-what-you-processed.html) I will walk through concrete techniques, from the most generic to the most domain specific, using a runnable sample. Each one comes with the failure scenarios it handles and the ones it doesn't.
