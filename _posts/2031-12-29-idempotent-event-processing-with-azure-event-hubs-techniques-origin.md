@@ -1,7 +1,7 @@
 ---
 layout: post
-title: "Idempotent Event Processing With Azure Event Hubs<br>Part 2"
-date: 2026-12-29
+title: "Idempotent Event Processing With Azure Event Hubs Techniques Origin"
+date: 2031-12-29
 categories: article
 tags: [azure-event-hubs, event-processing]
 comments: true

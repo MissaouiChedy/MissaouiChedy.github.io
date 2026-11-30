@@ -60,7 +60,7 @@
 	{% endif %}
 	{% capture critical_css %}{% include critical-styles.scss %}{% endcapture %}
 	<style>{{ critical_css | scssify }}</style>
-	<link rel="icon shortcut" type="image/png" href="{{ site.url }}/favicon.png">
+	<link rel="icon" type="image/x-icon" href="{{ site.url }}/favicon.ico">
 	{% if page.url != '/' %}
 		<link rel="canonical" href="{{ page.url | prepend: site.baseurl | prepend: site.url }}">
 	{% endif %}

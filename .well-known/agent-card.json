@@ -22,7 +22,7 @@
     {
       "id": "azure-event-hubs",
       "name": "Azure Event Hubs",
-      "description": "In-depth series on producing and consuming events, scaling consumption, checkpointing and rewinding, consumer clients, partition receivers, raw AMQP, the Kafka surface, idempotent event processing (theory and concrete techniques, in two parts), and load testing with JMeter and Locust.",
+      "description": "In-depth series on producing and consuming events, scaling consumption, checkpointing and rewinding, consumer clients, partition receivers, raw AMQP, the Kafka surface, idempotent event processing (theory, then one post per concrete technique), and load testing with JMeter and Locust.",
       "tags": ["azure", "azure-event-hubs", "event-streaming", "event-processing", "checkpointing", "idempotency", "deduplication", "azure-table-storage", "optimistic-concurrency", "declarative-events", "amqp", "kafka", "csharp", "load-testing", "jmeter", "locust"],
       "examples": [
         "How do I scale event consumption in Azure Event Hubs?",
