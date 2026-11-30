@@ -28,7 +28,7 @@ Here we start relying on business specific details. The deduplication key is an 
 
 The code in this section comes from the `IdempotencyTechnique2` project of the `AzureEventHubsIdempotentProcessing` sample.
 
-The consumer handles an `OrderPlacedEvent`, and its side effect is to store each order in an Azure Table storage table named `orders`. Storing the order is the only side effect, and the stored order is the record of what was processed.
+To process an `OrderPlacedEvent`, the consumer stores the order in an Azure Table storage table named `orders`. That's its only side effect.
 
 ```csharp
 public record OrderPlacedEvent(
@@ -43,7 +43,7 @@ The console app runs a sender and a consumer concurrently on a 3-partition event
 - **A checkpoint store:** a blob container, updated every 2 events per partition.
 - **An orders table:** the natural state of the consumer, hosted in a storage account.
 
-There is no processed events store. This removes a dependency, a round trip per event and a TTL to reason about. The natural state store must be available for the consumer to make progress, which is already the case, since the consumer can't do its job without it.
+The consumer writes directly to the orders table, avoiding a separate deduplication lookup for each event.
 
 ### Where the Deduplication Key Comes From
 
@@ -96,7 +96,7 @@ public async Task<bool> TryCreateOrderAsync(
 }
 ```
 
-A `409 Conflict` isn't an error condition here, it is the deduplication signal. The handler treats it as "already processed" and moves on to the checkpoint logic, as a skipped event still counts towards the checkpoint:
+The handler treats `409 Conflict` with `EntityAlreadyExists` as a duplicate and counts the event toward the next checkpoint:
 
 ```csharp
 OrderPlacedEvent order = eventArgs.Data.EventBody
@@ -130,7 +130,7 @@ This design maps to the checklist from the [Azure Architecture Center]({{ site.u
 - **Key and state in the same operation:** the key is part of the stored entity, so there is no failure window between processing an event and recording it.
 - **Uniqueness constraint:** the table rejects a concurrent insert of the same order, so two consumers racing on the same event can't both succeed. The sample runs a single consumer and doesn't demonstrate this case.
 
-At runtime, a replayed or resent event goes through the same path: the insert is rejected, the handler logs a skip, and the checkpoint advances. The sample's graceful shutdown skips the final checkpoint on purpose, so that restarting the app replays events that the table then rejects.
+The sample intentionally skips the final checkpoint during graceful shutdown. Restart the app to replay events after the last checkpoint and see the table reject duplicate inserts.
 
 ### Table Storage Key Design
 
@@ -162,7 +162,7 @@ public class OrderEntity : ITableEntity
 
 The sample uses `PartitionKey = OrderId` (Table Storage partition key not to confuse with Event Hubs partition keys) and a constant `RowKey` (`"Order"`). Two events with the same `OrderId` produce the same pair, so the second insert gets the `409`. Different order ids land in different partitions and never conflict.
 
-The constant `RowKey` is a placeholder that makes the key deterministic: a point lookup only needs the `OrderId`. The pitfall is the one mentioned earlier: if two different orders share an `OrderId`, they collide, and the second one is wrongly dropped as a duplicate.
+The constant `RowKey` is a placeholder that makes the key deterministic: a point lookup only needs the `OrderId`.
 
 > Table storage key design has more to it than shown here, and it can have consequences on cost, performance and scalability. Learn more in the [partitioning strategy guidance](https://learn.microsoft.com/en-us/rest/api/storageservices/Designing-a-Scalable-Partitioning-Strategy-for-Azure-Table-Storage) on Microsoft Learn.
 
@@ -170,18 +170,16 @@ For brevity, the sample stores `Total` as a `double`, since Table storage has no
 
 ### Tradeoffs of Natural State
 
-The main advantage is that the **deduplication state is the business state:** no TTL to size, no extra store to keep durable, and no window between the side effect and the record. The downsides are tied to what the natural state can express:
+Using the orders table for deduplication has a few limits:
 
-- **It only works for events that create something.** For an update event such as `OrderShipped` on an existing order, the order id is already stored, so a uniqueness constraint can't tell the first application from the second. The [next post]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-4-remember-where-you-left-off.html) addresses this.
+- **It only works for events that create something.** For an update event such as `OrderShipped` on an existing order, the order id is already stored, so a uniqueness constraint can't tell the first application from the second.
 - **Deleted entities can come back.** If an order is created and then hard deleted, a replayed creation event recreates the row, since nothing remembers it existed. Soft deletes or tombstones prevent this, at the cost of retaining data.
 - **Each duplicate costs a failed write.** Exception driven handling gets noisy during a large replay, and a rejected write still reaches the service. In Azure Storage, a request that fails as expected, such as one rejected because the resource already exists, is reported as a [`ClientOtherError`](https://learn.microsoft.com/en-us/rest/api/storageservices/storage-analytics-logged-operations-and-status-messages#logged-request-status-messages), a status that Storage Analytics marks as **billable**.
 
   > Table storage is priced per transaction, so each duplicate adds to the bill (the amount is typically negligible per request). In Cosmos DB, a `409 Conflict` still consumes request units. In SQL, PostgreSQL's `INSERT ... ON CONFLICT DO NOTHING` or a `MERGE` statement avoids the exception.
-- **The insert must be the only side effect.** The failure window closes because storing the order is the sole effect. Adding another one after the insert, such as sending an email, brings back the window of the first technique, since the two can't share a transaction.
+- **The insert must be the only side effect.** If the handler sends an email after the insert, a crash between the two can leave the order stored and the email unsent. On replay, the handler skips the order as a duplicate.
 
 
 ## Closing Thoughts
 
-Using the business data as the deduplication record removes the extra store, the TTL and the failure window, because the key and the state are written in a single atomic insert. The table's uniqueness constraint does the rest, even when two consumers race on the same event.
-
-The technique only fits events that create something. An update event has no new row to reject. The next post, [Part 4 - Remember Where You Left Off]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-4-remember-where-you-left-off.html), stores an ordering position in the business data to handle updates.
+In [Part 4 - Remember Where You Left Off]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-4-remember-where-you-left-off.html), you'll see how storing an ordering position in the business data lets you deduplicate updates to existing records.
