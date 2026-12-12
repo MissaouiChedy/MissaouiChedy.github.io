@@ -1,11 +1,13 @@
 ---
 name: generate-images
-description: Generates images from text prompts using the gpt-image-2 model on Microsoft Foundry via the New-Image.ps1 script. Use when: "generate an image", "create a picture", "make an illustration", "render an image of", "produce artwork", "I need an image for".
+description: Generates images from text prompts using the gpt-image-2.5-sunburst model on Microsoft Foundry via the New-Image.ps1 script. Use when "generate an image", "create a picture", "make an illustration", "render an image of", "produce artwork", "I need an image for".
+argument-hint: "provide description for image to generate"
+disable-model-invocation: false
 ---
 
 # Generate Images
 
-Generates one or more images from a text prompt by calling the `gpt-image-2`
+Generates one or more images from a text prompt by calling the `gpt-image-2.5-sunburst`
 deployment on Microsoft Foundry, then saving the returned image bytes to disk.
 
 Always use the bundled `scripts/New-Image.ps1` script rather than hand-rolling a
@@ -72,7 +74,7 @@ can be piped into follow-up commands.
 
 ## Model constraints
 
-`gpt-image-2` does not accept every parameter listed in general DALL·E-era
+`gpt-image-2.5-sunburst` does not accept every parameter listed in general DALL·E-era
 documentation. The script handles these differences, and any new caller must too:
 
 - **No `response_format` field.** Sending it fails with
@@ -99,14 +101,14 @@ documentation. The script handles these differences, and any new caller must too
 ## Endpoint reference
 
 - Endpoint: `https://aif-main-foundry-a8a2.services.ai.azure.com/openai/v1/images/generations`
-- Model: `gpt-image-2`
+- Model: `gpt-image-2.5-sunburst`
 - Auth scope: `https://ai.azure.com/.default`
 
 Request body sent by the script:
 
 ```json
 {
-  "model": "gpt-image-2",
+  "model": "gpt-image-2.5-sunburst",
   "prompt": "<prompt text, with style descriptor appended>",
   "size": "1024x1024",
   "n": 1,

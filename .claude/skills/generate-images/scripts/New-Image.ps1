@@ -4,14 +4,14 @@ Generates one or more images with the configured Azure AI image model.
 
 .DESCRIPTION
 Uses Azure CLI credentials to request an Entra ID access token, invokes the
-configured gpt-image-2 image generation endpoint, decodes the returned b64_json
+configured gpt-image-2.5-sunburst image generation endpoint, decodes the returned b64_json
 image payloads, and writes them to disk.
 
 .PARAMETER Prompt
 Required text prompt describing the image to generate. Maximum 4,000 characters.
 
 .PARAMETER Style
-Required image style. Supported values: vivid, natural. gpt-image-2 has no style
+Required image style. Supported values: vivid, natural. gpt-image-2.5-sunburst has no style
 request field, so the style is applied as a descriptor appended to the prompt.
 
 .PARAMETER Number
@@ -24,12 +24,12 @@ support custom sizes such as 2048x1536.
 
 .PARAMETER Quality
 Requested quality. Defaults to hd. Accepts standard, hd, low, medium, and high.
-Because gpt-image-2 only accepts low/medium/high, standard is sent as medium and
+Because gpt-image-2.5-sunburst only accepts low/medium/high, standard is sent as medium and
 hd is sent as high.
 
 .PARAMETER OutputFormat
 Image file format to request and save. Defaults to png. Supported values:
-png, jpeg. gpt-image-2 does not encode webp.
+png, jpeg. gpt-image-2.5-sunburst does not encode webp.
 
 .PARAMETER OutputDirectory
 Directory where generated images will be saved. Defaults to the current folder.
@@ -75,7 +75,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $endpoint = 'https://aif-main-foundry-a8a2.services.ai.azure.com/openai/v1/images/generations'
-$model = 'gpt-image-2'
+$model = 'gpt-image-2.5-sunburst'
 $scope = 'https://ai.azure.com/.default'
 $maxAttempts = 3
 $retryDelaySeconds = 35
@@ -87,7 +87,7 @@ $styleDescriptors = @{
 }
 $styledPrompt = '{0}. Rendered in a {1}.' -f $Prompt.TrimEnd('.', ' '), $styleDescriptors[$Style.ToLowerInvariant()]
 
-# gpt-image-2 rejects the DALL-E quality names, so collapse them onto its scale.
+# gpt-image-2.5-sunburst rejects the DALL-E quality names, so collapse them onto its scale.
 $qualityMap = @{
 	standard = 'medium'
 	hd       = 'high'
