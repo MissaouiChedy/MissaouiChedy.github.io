@@ -1,12 +1,20 @@
 ---
 layout: post
 title: "Idempotent Event Processing With Azure Event Hubs<br>Part 3 - Rely on Natural State"
-date: 2027-11-30
+date: 2026-12-12
 categories: article
 tags: [azure-event-hubs, event-processing]
 comments: true
-lcp_image: 
+lcp_image: /imgs/IdempotentEventProcessingPart3Cover.webp
 ---
+
+<p class="summary">
+Idempotent event processing with natural state: using Azure Table storage's uniqueness constraint to reject duplicate orders, and the tradeoffs of relying on business data for deduplication.
+</p>
+
+<div class="img-container">
+  <img src="{{ site.url }}/imgs/IdempotentEventProcessingPart3Cover.webp" width="693" height="462" alt="A delivery worker holding a parcel beside an occupied cubby in a 1960s city" fetchpriority="high" />
+</div>
 
 In [Part 2]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-2-remember-what-you-processed.html), a dedicated Redis store recorded the identifiers of processed events. It works with any side effect, but it adds a dependency, a TTL to size and a failure window between the side effect and the record.
 
@@ -45,7 +53,7 @@ The console app runs a sender and a consumer concurrently on a 3-partition event
 
 The consumer writes directly to the orders table, avoiding a separate deduplication lookup for each event.
 
-### Where the Deduplication Key Comes From
+## Where the Deduplication Key Comes From
 
 Unlike [the previous technique]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-2-remember-what-you-processed.html), the sender doesn't assign a `MessageId`. The `OrderId` of the event body is the deduplication key, and it is assigned by the business logic once, when the order is placed.
 
@@ -68,7 +76,7 @@ In a production scenario, use something strongly unique, such as a full GUID or 
 
 The sender also uses the `OrderId` as the Event Hubs partition key. A resent order therefore lands in the same Event Hubs partition as the original, and a given partition's handlers run sequentially.
 
-### The Insert Is the Check
+## The Insert Is the Check
 
 In the [first technique]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-2-remember-what-you-processed.html), the handler checked the processed events store, performed the side effect, then recorded the identifier. Here the order is stored with a single insert, and the table enforces uniqueness. Consider the repository:
 
@@ -132,7 +140,7 @@ This design maps to the checklist from the [Azure Architecture Center]({{ site.u
 
 The sample intentionally skips the final checkpoint during graceful shutdown. Restart the app to replay events after the last checkpoint and see the table reject duplicate inserts.
 
-### Table Storage Key Design
+## Table Storage Key Design
 
 In [Azure Table storage](https://learn.microsoft.com/en-us/azure/storage/tables/table-storage-overview), an entity is identified by the `(PartitionKey, RowKey)` pair, and an insert fails with `409 Conflict` when the pair already exists. The **key pair is the deduplication mechanism,** so the key design deserves some attention.
 
@@ -168,7 +176,7 @@ The constant `RowKey` is a placeholder that makes the key deterministic: a point
 
 For brevity, the sample stores `Total` as a `double`, since Table storage has no decimal type. A production consumer should store amounts in minor units (cents) as an `Int64`, or as a string, to avoid rounding errors.
 
-### Tradeoffs of Natural State
+## Tradeoffs of Natural State
 
 Using the orders table for deduplication has a few limits:
 
@@ -182,4 +190,8 @@ Using the orders table for deduplication has a few limits:
 
 ## Closing Thoughts
 
-In [Part 4 - Remember Where You Left Off]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-4-remember-where-you-left-off.html), you'll see how storing an ordering position in the business data lets you deduplicate updates to existing records.
+Using natural state lets us reject duplicate creation events with the same write that stores business data. A stable key and uniqueness constraint prevent concurrent inserts from creating the same order twice.
+
+Consider entity retention and additional side effects. Hard deletes and separate actions can still leave gaps in the protection.
+
+In [Part 4: Remember Where You Left Off]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-4-remember-where-you-left-off.html), we'll explore how an ordering position stored with business data helps deduplicate updates to existing records.
