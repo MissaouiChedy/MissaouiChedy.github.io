@@ -16,6 +16,10 @@ Idempotent event processing with natural state: using Azure Table storage's uniq
   <img src="{{ site.url }}/imgs/IdempotentEventProcessingPart3Cover.webp" width="693" height="462" alt="A delivery worker holding a parcel beside an occupied cubby in a 1960s city" fetchpriority="high" />
 </div>
 
+**UPDATE,** 12 Dec 2026 &mdash; Added notes on transactional event markers for updates and validating `409` conflicts, following [Discordbothost](https://www.reddit.com/user/Discordbothost/)'s [Reddit comment](https://www.reddit.com/r/AZURE/s/AinWdCdGxm) and [@userxnom](https://dev.to/userxnom)'s [dev.to comment](https://dev.to/userxnom/comment/3opla).
+
+***
+
 In [Part 2]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-2-remember-what-you-processed.html), a dedicated Redis store recorded the identifiers of processed events. It works with any side effect, but it adds a dependency, a TTL to size and a failure window between the side effect and the record.
 
 In this post, you'll see how the business data can play the role of that record. An order stored in Azure Table storage becomes its own deduplication marker: the insert is the check, and the table's uniqueness constraint rejects duplicates. We also cover key design and the limits of the approach.
@@ -181,6 +185,8 @@ For brevity, the sample stores `Total` as a `double`, since Table storage has no
 Using the orders table for deduplication has a few limits:
 
 - **It only works for events that create something.** For an update event such as `OrderShipped` on an existing order, the order id is already stored, so a uniqueness constraint can't tell the first application from the second.
+- **Updates can use a transactional event marker.** Insert a marker keyed by the event ID in the same transaction as the order change. In Table Storage, both entities must be in the same table and partition. A duplicate marker makes the transaction fail, so the update is not applied twice. See [Discordbothost](https://www.reddit.com/user/Discordbothost/)'s [Reddit comment](https://www.reddit.com/r/AZURE/s/AinWdCdGxm).
+- **A `409` does not prove that an event is a redelivery.** A different order that reuses an `OrderId` gets the same response and would otherwise be checkpointed as a duplicate. On the conflict path, read the stored entity and compare immutable creation fields, or compare a stored hash of the creation payload. Matching data indicates a redelivery; a mismatch is an identifier collision or data-integrity issue and should raise an alert, not be reported as a duplicate. Decide explicitly how to recover before checkpointing past it. This distinction was raised in [@userxnom](https://dev.to/userxnom)'s [dev.to comment](https://dev.to/userxnom/comment/3opla).
 - **Deleted entities can come back.** If an order is created and then hard deleted, a replayed creation event recreates the row, since nothing remembers it existed. Soft deletes or tombstones prevent this, at the cost of retaining data.
 - **Each duplicate costs a failed write.** Exception driven handling gets noisy during a large replay, and a rejected write still reaches the service. In Azure Storage, a request that fails as expected, such as one rejected because the resource already exists, is reported as a [`ClientOtherError`](https://learn.microsoft.com/en-us/rest/api/storageservices/storage-analytics-logged-operations-and-status-messages#logged-request-status-messages), a status that Storage Analytics marks as **billable**.
 
