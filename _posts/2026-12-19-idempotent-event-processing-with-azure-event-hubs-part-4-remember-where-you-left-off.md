@@ -1,20 +1,27 @@
 ---
 layout: post
 title: "Idempotent Event Processing With Azure Event Hubs<br>Part 4 - Remember Where You Left Off"
-date: 2027-11-30
+date: 2026-12-19
 categories: article
 tags: [azure-event-hubs, event-processing]
 comments: true
-lcp_image: 
+lcp_image: /imgs/IdempotentEventProcessingPart4Cover.webp
 ---
 
-In [Part 3]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-3-rely-on-natural-state.html), the business data served as the deduplication record, thanks to a uniqueness constraint on inserts. That only works for events that create something. An update event on an existing entity has no new row for the table to reject.
+<p class="summary">
+Idempotent event processing with an ordering position: storing the last applied LSN alongside the entity state in Azure Table storage, guarding updates with conditional ETag writes, and the tradeoffs of trusting a producer-supplied position.
+</p>
+
+<div class="img-container">
+  <img src="{{ site.url }}/imgs/IdempotentEventProcessingPart4Cover.webp" width="693" height="462" alt="Glowing amber orbs flowing along an elevated lane into a neon Las Vegas modernist pavilion with a stepped chevron gauge, while a red duplicate orb bounces off the entrance barrier" fetchpriority="high" />
+</div>
+
+In [Part 3]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-3-rely-on-natural-state.html), the business data acted as the deduplication record, thanks to a uniqueness constraint on inserts. That only works for events that create something. An update event on an existing entity has no new row for the table to reject.
 
 In this post, you'll see how to deduplicate updates by storing an ordering position next to the state, in the same write. We cover where the position comes from, the conditional write that makes the check safe, and the cases where trusting the position loses data.
 
 This is the third of four techniques. In the vocabulary of [Enterprise Integration Patterns]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-1.html#enterprise-integration-patterns), it uses *explicit deduplication*. For simplicity, the examples focus on one consumer's processing logic, and making non-transactional side effects safe is beyond the scope of this post.
 
-<!-- TODO: Confirm the sample URL once the AzureEventHubsIdempotentProcessing folder is pushed to the BlogSamples repository -->
 <i class="fa fa-github" aria-hidden="true"></i> **Full working sample** [is available on Github as usual.](https://github.com/MissaouiChedy/BlogSamples/tree/main/AzureEventHubsIdempotentProcessing)
 
 
@@ -44,9 +51,9 @@ The console app runs a sender and a consumer concurrently on a 3-partition event
 
 As in the [previous technique]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-3-rely-on-natural-state.html), there is no dedicated deduplication store.
 
-### Where the Position Comes From
+## Where the Position Comes From
 
-The `Lsn` field is the position. It is supplied by the producer, and it stands in for the log sequence number of a change in the source database. A typical source is [SQL Server change data capture (CDC)](https://learn.microsoft.com/en-us/sql/relational-databases/system-tables/cdc-capture-instance-ct-transact-sql), where each captured change carries a `__$start_lsn` column.
+The `Lsn` field is the position. It is supplied by the producer, and it stands in for the log sequence number of a change in the source database. A typical source is [SQL Server change data capture (CDC)](https://learn.microsoft.com/en-us/sql/relational-databases/track-changes/about-change-data-capture-sql-server), where each captured change carries a `__$start_lsn` column.
 
 The Event Hubs sequence number isn't a good fit here. As discussed in [Designing Data-Intensive Applications]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-1.html#designing-data-intensive-applications), a resent event gets a new sequence number, so the duplicate looks new. The `Lsn` is assigned at the source, before any send attempt, and a resend carries the same value.
 
@@ -68,7 +75,7 @@ The sender also uses the `Sku` as the Event Hubs partition key. The adjustments 
 
 > With CDC, `__$start_lsn` is commit LSN, shared within a transaction, so a second change to the same row looks like a duplicate. Ordering also needs the position within the transaction. The [docs](https://learn.microsoft.com/en-us/sql/relational-databases/system-tables/cdc-capture-instance-ct-transact-sql) say to use `__$command_id`, not `__$seqval`, but `fn_cdc_get_all_changes` doesn't return `__$command_id`, and [in practice](https://learn.microsoft.com/en-us/answers/questions/1328359/how-to-accurately-sequence-change-data-capture-dat) people sort by `__$seqval`. Test it, or publish at most one change per entity per transaction (see [Tradeoffs of Trusting the Position](#tradeoffs-of-trusting-the-position)).
 
-### The Position Is Stored With the State
+## The Position Is Stored With the State
 
 The stored position lives in the same entity as the stock. Both change in the same write, so there is no failure window between applying an adjustment and recording it (no concurrency concerns).
 
@@ -109,7 +116,7 @@ public class ProductStockEntity : ITableEntity
 
 The key design is the same as in [the previous technique]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-3-rely-on-natural-state.html#table-storage-key-design): the `Sku` is the Table storage partition key, and the row key is a constant.
 
-### Check, Then Write Conditionally
+## Check, Then Write Conditionally
 
 The repository reads the product, compares the positions, and writes with the `ETag` it read. Consider a simplified version of the sample's `TryApplyAdjustmentAsync`:
 
@@ -181,7 +188,7 @@ The sample's graceful shutdown skips the final checkpoint on purpose. On the nex
 
 > "No race" holds only because the check and the write behave as one atomic step. The `ETag` fails the write if the entity changed since it was read, and the loop then reads again and re-checks the `Lsn`. A plain read, check, then unconditional write is a [check-then-act](https://jakob.jenkov.com/tutorials/java-concurrency/race-conditions-and-critical-sections.html#check-then-act-critical-sections) race: two consumers can both pass the check and apply the same delta, corrupting the stock. This also answers the **fencing** point from the [first post]({{ site.url }}/article/idempotent-event-processing-with-azure-event-hubs-part-1.html#designing-data-intensive-applications): a consumer that lost partition ownership fails its write, then finds the `Lsn` already applied. The sample runs a single consumer and never retries, so it doesn't demonstrate this; `MaxAttempts` bounds the retries.
 
-### Tradeoffs of Trusting the Position
+## Tradeoffs of Trusting the Position
 
 Like the previous technique, the **deduplication state is the business state.** On top of that, this technique works for update events, and has no TTL to size and no race to worry about (given the conditional write). The downsides all come from relying on the position:
 
