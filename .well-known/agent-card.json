@@ -4,7 +4,7 @@
   "description": "Practical Azure engineering: .NET, event-driven systems, AI-first PaaS, performance, and production tradeoffs with Chedy. This is a static content site: the card describes discoverable content (HTML posts, RSS feed, sitemap) rather than a live A2A task endpoint. Every page is also available as Markdown: replace the .html extension with .md (served as text/markdown).",
   "url": "https://blog.techdominator.com",
   "preferredTransport": "JSONRPC",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": {
     "organization": "Chedy Missaoui",
     "url": "https://blog.techdominator.com/about-chedy-missaoui.html"
@@ -22,8 +22,8 @@
     {
       "id": "azure-event-hubs",
       "name": "Azure Event Hubs",
-      "description": "In-depth series on producing and consuming events, scaling consumption, checkpointing and rewinding, consumer clients, partition receivers, raw AMQP, the Kafka surface, idempotent event processing (theory, then one post per concrete technique), and load testing with JMeter and Locust.",
-      "tags": ["azure", "azure-event-hubs", "event-streaming", "event-processing", "checkpointing", "idempotency", "deduplication", "azure-table-storage", "optimistic-concurrency", "declarative-events", "amqp", "kafka", "csharp", "load-testing", "jmeter", "locust"],
+      "description": "In-depth series on producing and consuming events, scaling consumption, checkpointing and rewinding, consumer clients, partition receivers, raw AMQP, the Kafka surface, idempotent event processing (dedicated stores, natural state, ordering positions, and declarative events), and load testing with JMeter and Locust.",
+      "tags": ["azure", "azure-event-hubs", "event-streaming", "event-processing", "checkpointing", "idempotency", "deduplication", "azure-table-storage", "log-sequence-number", "change-data-capture", "optimistic-concurrency", "etag", "declarative-events", "amqp", "kafka", "csharp", "load-testing", "jmeter", "locust"],
       "examples": [
         "How do I scale event consumption in Azure Event Hubs?",
         "How do checkpoints and rewinding work in Azure Event Hubs?",
