@@ -4,6 +4,15 @@
 # `badge` is the image shown in the about page certifications section;
 # `hide: true` keeps an entry off that section.
 certifications:
+  - name: "Microsoft Certified: Fabric Data Engineer Associate (DP-700)"
+    issuer: "Microsoft"
+    exam: "DP-700"
+    issued: "2026-12"
+    expires: "2027-12"
+    credential_id: "E32BB441DEA7120A"
+    credential_url: "https://learn.microsoft.com/api/credentials/share/en-us/ChedyMissaoui-3589/E32BB441DEA7120A?sharingId=MVP_503336"
+    badge: "/imgs/badges/microsoft-certified-dp-700.optimized.webp"
+
   - name: "Microsoft Certified: Security, Compliance, and Identity Fundamentals (SC-900)"
     issuer: "Microsoft"
     exam: "SC-900"
